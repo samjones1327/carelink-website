@@ -123,6 +123,17 @@ function handleFormSubmit(e) {
 
   if (!isValid) return;
 
+  // Open e-mailprogramma met ingevuld bericht
+  const val = (n) => (form.elements[n] ? form.elements[n].value.trim() : '');
+  const sel = form.elements['subject'];
+  const onderwerp = sel && sel.selectedIndex > 0 ? sel.options[sel.selectedIndex].text : 'Contact';
+  const tekst = 'Naam: ' + val('firstname') + ' ' + val('lastname') +
+    '\nE-mail: ' + val('email') + '\nTelefoon: ' + val('phone') +
+    '\nOnderwerp: ' + onderwerp + '\n\n' + val('message');
+  window.location.href = 'mailto:info@carelinkpgb.nl?subject=' +
+    encodeURIComponent('Contactformulier website — ' + onderwerp) +
+    '&body=' + encodeURIComponent(tekst);
+
   // Show success
   const successBox = form.querySelector('.form-success');
   if (successBox) {
