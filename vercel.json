@@ -1,0 +1,54 @@
+{
+  "regions": [
+    "fra1"
+  ],
+  "redirects": [
+    {
+      "source": "/diensten.html",
+      "destination": "/#hoe",
+      "permanent": false
+    },
+    {
+      "source": "/over-ons.html",
+      "destination": "/#wij",
+      "permanent": false
+    },
+    {
+      "source": "/contact.html",
+      "destination": "/#contact",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'sha256-E12uHJxZDClvms2Cu39fribgsvpdFxyp1oYm1LT01uc='; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "microphone=(self), camera=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ]
+}
