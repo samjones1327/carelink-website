@@ -46,7 +46,7 @@ module.exports = async (req, res) => {
     naam: schoon(b.naam, 80), tel: schoon(b.tel, 25), mail: schoon(b.mail, 120).toLowerCase(),
     pc: (schoon(b.pc, 10).match(/^[1-9]\d{3}/) || [''])[0],
     via: /^[a-z0-9-]{1,20}$/.test(b.via || '') ? b.via : '',
-    mailen: b.mailen === true, code: zorg ? codeV(b.code) : '', mijn: zorg ? codeV(b.mijn) : '',
+    huisregels: zorg && b.huisregels === true, mailen: b.mailen === true, code: zorg ? codeV(b.code) : '', mijn: zorg ? codeV(b.mijn) : '',
     id: zorg && /^[A-Z2-9]{8}$/.test(b.id || '') ? b.id : '',
     site: /^[a-z0-9-]+\.vercel\.app$/.test(van) ? 'https://' + van : '', // testversie: de link in de mail blijft dan bij de test
     antwoorden: b.antwoorden && typeof b.antwoorden === 'object' ? b.antwoorden : {},
@@ -63,7 +63,7 @@ module.exports = async (req, res) => {
   const a = m.antwoorden, stu = zorg && !meer && a.n === 'In opleiding' ? !!(kies(a.oud, LAB.oud) && kies(a.lang, LAB.lang) && kies(a.adl, LAB.adl)) : true;
   const mailGoed = /^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/.test(m.mail);
   const goed = stu && m.soort && m.naam.length > 1 && (m.mail ? mailGoed : m.soort === 'hulp')
-    && (meer ? m.id : /^\+?\d{9,15}$/.test(m.tel.replace(/[\s().-]/g, '')) && m.pc && b.akkoord === true);
+    && (meer ? m.id : /^\+?\d{9,15}$/.test(m.tel.replace(/[\s().-]/g, '')) && m.pc && b.akkoord === true && (!zorg || m.huisregels));
   if (!goed) return res.status(400).json({ fout: 'onvolledig' });
 
   const { MAIL_USER, MAIL_PASS, MAIL_NAAR, MAIL_HOST = 'smtp.transip.email', MAIL_PORT = '465' } = process.env;
