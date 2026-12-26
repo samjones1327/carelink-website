@@ -16,12 +16,13 @@ const teVeel = (wie, max, minuten) => {
   if (teller.size > 5000) teller.clear();
   return t.length > max;
 };
-// alleen een echte pdf, jpg of png, en niet groter dan 3 MB
-const diploma = d => {
+// alleen een echte pdf, jpg of png, en samen niet groter dan 3 MB
+const GROOT = 3145728, NAAM = { dip: 'diploma', sch: 'bewijs-van-school', afl: 'aftekenlijst-adl' };
+const bestand = (d, naam) => {
   if (!d || typeof d.data !== 'string' || d.data.length > 4300000) return null;
   const b = Buffer.from(d.data, 'base64'), k = b.subarray(0, 4).toString('latin1');
   const e = k === '%PDF' ? 'pdf' : k.startsWith('\u00ff\u00d8\u00ff') ? 'jpg' : k === '\u0089PNG' ? 'png' : '';
-  return e && b.length <= 3145728 ? { filename: 'diploma.' + e, content: b, contentType: { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' }[e] } : null;
+  return e && b.length <= GROOT ? { filename: naam + '.' + e, content: b, contentType: { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' }[e] } : null;
 };
 
 module.exports = async (req, res) => {
@@ -36,8 +37,10 @@ module.exports = async (req, res) => {
   if (b.website) return res.status(200).json({ ok: true }); // ingevuld door een robot: stil negeren
   if (teVeel('ip ' + (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'onbekend'), 8, 10)) return res.status(429).json({ fout: 'te veel' });
 
-  const zorg = b.soort === 'zorg', meer = zorg && b.meer && typeof b.meer === 'object' ? b.meer : null, bijlage = meer ? diploma(meer.dip) : null;
-  if (meer && meer.dip && !bijlage) return res.status(400).json({ fout: 'bestand' });
+  const zorg = b.soort === 'zorg', meer = zorg && b.meer && typeof b.meer === 'object' ? b.meer : null, B = {};
+  if (meer) for (const k of Object.keys(NAAM)) if (meer[k]) B[k] = bestand(meer[k], NAAM[k]);
+  const bijlagen = Object.values(B);
+  if (bijlagen.includes(null) || bijlagen.reduce((n, x) => n + x.content.length, 0) > GROOT) return res.status(400).json({ fout: 'bestand' });
   const m = {
     soort: zorg ? 'zorg' : b.soort === 'hulp' ? 'hulp' : '',
     naam: schoon(b.naam, 80), tel: schoon(b.tel, 25), mail: schoon(b.mail, 120).toLowerCase(),
@@ -49,15 +52,17 @@ module.exports = async (req, res) => {
     antwoorden: b.antwoorden && typeof b.antwoorden === 'object' ? b.antwoorden : {},
   };
   if (meer) {
-    m.antwoorden = { n: kies(m.antwoorden.n, LAB.n), zzp: kies(m.antwoorden.zzp, LAB.zzp), w: Array.isArray(m.antwoorden.w) ? m.antwoorden.w.filter(x => typeof x === 'string').slice(0, 5) : [] };
+    m.antwoorden = { n: kies(m.antwoorden.n, LAB.n), opl: kies(m.antwoorden.opl, LAB.opl), zzp: kies(m.antwoorden.zzp, LAB.zzp), w: Array.isArray(m.antwoorden.w) ? m.antwoorden.w.filter(x => typeof x === 'string').slice(0, 5) : [] };
     m.meer = {
-      dip: bijlage ? 1 : 0, kvk: nummer(meer.kvk, 8), agb: nummer(meer.agb, 8), big: nummer(meer.big, 11),
+      dip: B.dip ? 1 : 0, sch: B.sch ? 1 : 0, afl: B.afl ? 1 : 0, kvk: nummer(meer.kvk, 8), agb: nummer(meer.agb, 8), big: nummer(meer.big, 11),
       vog: ['ja', 'aan'].includes(meer.vog) ? meer.vog : '', ver: meer.ver === true, kla: meer.kla === true, mel: meer.mel === true,
       ref: (Array.isArray(meer.ref) ? meer.ref : []).slice(0, 2).map(x => [schoon(x?.[0], 60), schoon(x?.[1], 25)]),
     };
   }
+  // een zorgstudent is 18 of ouder, minstens 6 maanden bezig en heeft al ADL gedaan. Anders bewaren we niets
+  const a = m.antwoorden, stu = zorg && !meer && a.n === 'In opleiding' ? !!(kies(a.oud, LAB.oud) && kies(a.lang, LAB.lang) && kies(a.adl, LAB.adl)) : true;
   const mailGoed = /^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/.test(m.mail);
-  const goed = m.soort && m.naam.length > 1 && (m.mail ? mailGoed : m.soort === 'hulp')
+  const goed = stu && m.soort && m.naam.length > 1 && (m.mail ? mailGoed : m.soort === 'hulp')
     && (meer ? m.id : /^\+?\d{9,15}$/.test(m.tel.replace(/[\s().-]/g, '')) && m.pc && b.akkoord === true);
   if (!goed) return res.status(400).json({ fout: 'onvolledig' });
 
@@ -69,7 +74,7 @@ module.exports = async (req, res) => {
     auth: { user: MAIL_USER, pass: MAIL_PASS }, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
   });
   try {
-    await post.sendMail({ from: { name: 'CareLink aanmelding', address: MAIL_USER }, to: MAIL_NAAR || MAIL_USER, replyTo: m.mail || undefined, subject: onderwerp, text: tekst, attachments: bijlage ? [bijlage] : [] });
+    await post.sendMail({ from: { name: 'CareLink aanmelding', address: MAIL_USER }, to: MAIL_NAAR || MAIL_USER, replyTo: m.mail || undefined, subject: onderwerp, text: tekst, attachments: bijlagen });
   } catch (e) {
     console.error('Mail versturen mislukt:', e.code || e.message); // geen persoonsgegevens in het logboek
     return res.status(502).json({ fout: 'mail' });
