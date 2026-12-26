@@ -25,7 +25,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'none'; script-src 'sha256-qBhgV2HR1wwIXe5uaz0DCASBtTYfQqUo8PqsyapGg2k='; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+          "value": "default-src 'none'; script-src 'sha256-OwKJCpjZ4O6Fnu9DslTp8nC/fYX+kD1KhnaWpWCXhx4='; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
         },
         {
           "key": "X-Content-Type-Options",
