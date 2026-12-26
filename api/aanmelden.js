@@ -13,9 +13,15 @@ const teller = new Map(); // rem tegen misbruik: hoogstens zoveel keer per zovee
 const teVeel = (wie, max, minuten) => {
   const nu = Date.now(), t = (teller.get(wie) || []).filter(x => nu - x < minuten * 60000);
   t.push(nu); teller.set(wie, t);
-  if (teller.size > 5000) teller.clear();
+  if (teller.size > 5000) { // heel veel afzenders tegelijk is een aanval: ruim op wat oud is, en is het dan nog vol, dan gaat de deur even dicht
+    for (const [k, l] of teller) if (nu - l.at(-1) > (k.startsWith('naar ') ? 86400000 : 3600000)) teller.delete(k);
+    if (teller.size > 5000) { teller.delete(wie); return true; }
+  }
   return t.length > max;
 };
+// één gewoon adres, zonder tekens waarmee je er een groep van maakt. a+1@ en a+2@ zijn voor de rem dezelfde persoon
+const ADRES = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+const persoon = v => { const [a, d] = v.replace(/\+[^@]*@/, '@').split('@'); return /^g(oogle)?mail\.com$/.test(d) ? a.replace(/\./g, '') + '@gmail.com' : a + '@' + d; };
 // alleen een echte pdf, jpg of png, en samen niet groter dan 3 MB
 const GROOT = 3145728, NAAM = { dip: 'diploma', sch: 'bewijs-van-school', afl: 'aftekenlijst-adl' };
 const bestand = (d, naam) => {
@@ -61,7 +67,7 @@ module.exports = async (req, res) => {
   }
   // een zorgstudent is 18 of ouder, minstens 6 maanden bezig en heeft al ADL gedaan. Anders bewaren we niets
   const a = m.antwoorden, stu = zorg && !meer && a.n === 'In opleiding' ? !!(kies(a.oud, LAB.oud) && kies(a.lang, LAB.lang) && kies(a.adl, LAB.adl)) : true;
-  const mailGoed = /^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/.test(m.mail);
+  const mailGoed = ADRES.test(m.mail);
   const goed = stu && m.soort && m.naam.length > 1 && (m.mail ? mailGoed : m.soort === 'hulp')
     && (meer ? m.id : /^\+?\d{9,15}$/.test(m.tel.replace(/[\s().-]/g, '')) && m.pc && b.akkoord === true && (!zorg || m.huisregels));
   if (!goed) return res.status(400).json({ fout: 'onvolledig' });
@@ -81,7 +87,7 @@ module.exports = async (req, res) => {
   }
   // de zorgverlener hoort wat er nog mist. Lukt dit niet, dan is de aanmelding zelf wel binnen.
   // Hoogstens 4 mails per dag naar hetzelfde adres en 60 per uur in totaal, zodat niemand hier spam mee kan sturen
-  if (zorg && m.id && !teVeel('naar ' + m.mail, 4, 1440) && !teVeel('alle mails', 60, 60)) {
+  if (zorg && m.id && !teVeel('naar ' + persoon(m.mail), 4, 1440) && !teVeel('alle mails', 60, 60)) {
     const z = naarZorg(m);
     try { await post.sendMail({ from: { name: 'CareLink', address: MAIL_USER }, to: m.mail, subject: z.onderwerp, text: z.tekst }); }
     catch (e) { console.error('Mail aan zorgverlener mislukt:', e.code || e.message); }

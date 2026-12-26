@@ -1,0 +1,4 @@
+Contact: mailto:info@carelinkpgb.nl
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: nl, en
+Canonical: https://carelinkpgb.nl/.well-known/security.txt
